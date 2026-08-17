@@ -88,7 +88,7 @@ export default function InvoiceDetailsPage() {
       <main className="min-h-screen bg-slate-50 px-6 py-10">
         <div className="mx-auto max-w-3xl">
           <button
-            onClick={() => router.push('/')}
+            onClick={() => router.push('/dashboard')}
             className="mb-6 text-sm font-medium text-slate-500 hover:text-slate-900"
           >
             ← Back to Dashboard
@@ -114,7 +114,7 @@ export default function InvoiceDetailsPage() {
 
         {/* Back button */}
         <button
-          onClick={() => router.push('/')}
+          onClick={() => router.push('/dashboard')}
           className="mb-6 text-sm font-medium text-slate-500 hover:text-slate-900"
         >
           ← Back to Dashboard

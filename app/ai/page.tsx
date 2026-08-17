@@ -187,7 +187,7 @@ export default function AIAssistantPage() {
 
             {/* Dashboard */}
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/dashboard')}
               className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>▦</span>
@@ -196,7 +196,7 @@ export default function AIAssistantPage() {
 
             {/* Invoices */}
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/dashboard')}
               className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>▤</span>
@@ -205,7 +205,7 @@ export default function AIAssistantPage() {
 
             {/* Customers */}
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/dashboard')}
               className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>♙</span>
@@ -214,7 +214,7 @@ export default function AIAssistantPage() {
 
             {/* Reminders */}
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/dashboard')}
               className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>◷</span>
@@ -235,7 +235,7 @@ export default function AIAssistantPage() {
 
             {/* Settings */}
             <button
-              onClick={() => router.push('/')}
+              onClick={() => router.push('/dashboard')}
               className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>⚙</span>
@@ -304,7 +304,7 @@ export default function AIAssistantPage() {
 
               {/* Back */}
               <button
-                onClick={() => router.push('/')}
+                onClick={() => router.push('/dashboard')}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 ← Dashboard

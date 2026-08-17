@@ -42,7 +42,7 @@ export default function CreateInvoicePage() {
         dueDate: formData.dueDate,
       });
 
-      router.push('/');
+      router.push('/dashboard');
     } catch (err) {
       console.error(err);
       setError('Failed to create invoice. Please try again.');
@@ -59,7 +59,7 @@ export default function CreateInvoicePage() {
         <div className="mb-8">
           <button
             type="button"
-            onClick={() => router.push('/')}
+            onClick={() => router.push('/dashboard')}
             className="mb-4 text-sm font-medium text-slate-500 transition hover:text-slate-900"
           >
             ← Back to Dashboard
@@ -205,7 +205,7 @@ export default function CreateInvoicePage() {
 
               <button
                 type="button"
-                onClick={() => router.push('/')}
+                onClick={() => router.push('/dashboard')}
                 className="rounded-xl border border-slate-200 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 hover:text-slate-900"
               >
                 Cancel

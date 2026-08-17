@@ -60,7 +60,7 @@ export default function LoginPage() {
       localStorage.setItem('access_token', data.access_token);
 
       // Redirect to dashboard
-      router.push('/');
+      router.push('/dashboard');
     } catch (err) {
       setError(
         err instanceof Error
