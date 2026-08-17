@@ -94,7 +94,7 @@ export default function CreateInvoicePage() {
                 type="text"
                 value={formData.customerName}
                 onChange={handleChange}
-                placeholder="e.g. Adeel Ahmed"
+              
                 autoComplete="name"
                 required
                 className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 caret-slate-900 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-slate-400 focus:ring-4 focus:ring-slate-100"
