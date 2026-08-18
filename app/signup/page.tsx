@@ -4,6 +4,9 @@ import { FormEvent, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
+const API_URL =
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000';
+
 export default function SignupPage() {
   const router = useRouter();
 
@@ -33,7 +36,7 @@ export default function SignupPage() {
     try {
       setLoading(true);
 
-      const response = await fetch('http://localhost:3000/auth/signup', {
+      const response = await fetch(`${API_URL}/auth/signup`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -45,18 +48,20 @@ export default function SignupPage() {
         }),
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
 
       if (!response.ok) {
         throw new Error(
-          Array.isArray(data.message)
+          Array.isArray(data?.message)
             ? data.message.join(', ')
-            : data.message || 'Unable to create account.',
+            : data?.message || 'Unable to create account.',
         );
       }
 
       router.push('/login?registered=true');
     } catch (err) {
+      console.error('Signup error:', err);
+
       setError(
         err instanceof Error
           ? err.message
@@ -241,7 +246,7 @@ export default function SignupPage() {
                 <input
                   id="name"
                   type="text"
-              
+                  placeholder="Your full name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   autoComplete="name"
