@@ -22,18 +22,42 @@ export default function AIAssistantPage() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // =========================
+  /*
+   * IMPORTANT:
+   * Use the deployed Railway backend directly.
+   *
+   * This avoids accidentally using localhost on the
+   * deployed/mobile version of the application.
+   */
+  const API_URL =
+    'https://ai-invoice-backend66-production.up.railway.app';
+
+  // ============================================================
   // Logout
-  // =========================
+  // ============================================================
+
   function handleLogout() {
+    localStorage.removeItem('access_token');
     localStorage.removeItem('token');
+
     router.push('/login');
   }
 
-  // =========================
-  // Send message
-  // =========================
+  // ============================================================
+  // Navigation
+  // ============================================================
+
+  function goToDashboard() {
+    setMobileMenuOpen(false);
+    router.push('/dashboard');
+  }
+
+  // ============================================================
+  // Send AI message
+  // ============================================================
+
   async function handleSend(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
 
@@ -58,21 +82,26 @@ export default function AIAssistantPage() {
     setLoading(true);
 
     try {
-      // =========================
-      // Get JWT token
-      // =========================
       const token = localStorage.getItem('access_token');
+
+      // ----------------------------------------------------------
+      // Check authentication
+      // ----------------------------------------------------------
 
       if (!token) {
         setError('Your session has expired. Please login again.');
-        setLoading(false);
+        router.push('/login');
         return;
       }
 
-      // =========================
-      // Call AI backend
-      // =========================
-      const response = await fetch('http://localhost:3000/ai/chat', {
+      console.log('AI API URL:', API_URL);
+      console.log('Token exists:', !!token);
+
+      // ----------------------------------------------------------
+      // Call backend
+      // ----------------------------------------------------------
+
+      const response = await fetch(`${API_URL}/ai/chat`, {
         method: 'POST',
 
         headers: {
@@ -85,55 +114,103 @@ export default function AIAssistantPage() {
         }),
       });
 
-      const data = await response.json();
+      // ----------------------------------------------------------
+      // Read response safely
+      // ----------------------------------------------------------
 
-      // =========================
-      // Handle backend error
-      // =========================
-      if (!response.ok) {
-        if (response.status === 401) {
-          setError(
-            'Your authentication token is invalid or expired. Please login again.',
-          );
+      const contentType = response.headers.get('content-type') || '';
 
-          return;
-        }
+      let data: any;
 
-        throw new Error(
-          Array.isArray(data.message)
-            ? data.message.join(', ')
-            : data.message || 'Failed to get AI response.',
-        );
+      if (contentType.includes('application/json')) {
+        data = await response.json();
+      } else {
+        const text = await response.text();
+
+        data = {
+          message: text,
+        };
       }
 
-      // =========================
-      // Add AI response
-      // =========================
+      console.log('AI response status:', response.status);
+      console.log('AI response:', data);
+
+      // ----------------------------------------------------------
+      // Handle unauthorized
+      // ----------------------------------------------------------
+
+      if (response.status === 401) {
+        localStorage.removeItem('access_token');
+        localStorage.removeItem('token');
+
+        setError(
+          'Your authentication token is invalid or expired. Please login again.',
+        );
+
+        router.push('/login');
+
+        return;
+      }
+
+      // ----------------------------------------------------------
+      // Handle other backend errors
+      // ----------------------------------------------------------
+
+      if (!response.ok) {
+        let backendMessage = 'Failed to get AI response.';
+
+        if (Array.isArray(data?.message)) {
+          backendMessage = data.message.join(', ');
+        } else if (typeof data?.message === 'string') {
+          backendMessage = data.message;
+        } else if (typeof data?.error === 'string') {
+          backendMessage = data.error;
+        }
+
+        throw new Error(backendMessage);
+      }
+
+      // ----------------------------------------------------------
+      // Get AI response
+      // ----------------------------------------------------------
+
+      const assistantMessage =
+        data?.message ||
+        data?.response ||
+        data?.answer ||
+        data?.text ||
+        'I received your request, but I could not generate a response.';
+
       setMessages((prev) => [
         ...prev,
         {
           role: 'assistant',
-          content:
-            data.message ||
-            'I received your request, but I could not generate a response.',
+          content: String(assistantMessage),
         },
       ]);
     } catch (err) {
       console.error('AI Chat Error:', err);
 
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Something went wrong while contacting the AI assistant.',
-      );
+      if (err instanceof TypeError) {
+        setError(
+          'Unable to connect to the AI server. Please check your internet connection and try again.',
+        );
+      } else if (err instanceof Error) {
+        setError(err.message);
+      } else {
+        setError(
+          'Something went wrong while contacting the AI assistant.',
+        );
+      }
     } finally {
       setLoading(false);
     }
   }
 
-  // =========================
+  // ============================================================
   // Enter key
-  // =========================
+  // ============================================================
+
   function handleKeyDown(
     e: React.KeyboardEvent<HTMLTextAreaElement>,
   ) {
@@ -148,17 +225,23 @@ export default function AIAssistantPage() {
     }
   }
 
-  return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <div className="flex min-h-screen">
+  // ============================================================
+  // Render
+  // ============================================================
 
-        {/* =========================
-            Sidebar
-        ========================= */}
-        <aside className="hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
+  return (
+    <div className="min-h-[100dvh] bg-slate-50 text-slate-900">
+      <div className="flex min-h-[100dvh]">
+
+        {/* =====================================================
+            DESKTOP SIDEBAR
+        ====================================================== */}
+
+        <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
 
           {/* Logo */}
-          <div className="flex h-20 items-center border-b border-slate-200 px-6">
+
+          <div className="flex h-20 shrink-0 items-center border-b border-slate-200 px-6">
             <div className="flex items-center gap-3">
 
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-lg font-bold text-white">
@@ -179,51 +262,49 @@ export default function AIAssistantPage() {
           </div>
 
           {/* Navigation */}
-          <nav className="flex-1 px-4 py-6">
+
+          <nav className="flex-1 overflow-y-auto px-4 py-6">
 
             <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
               Main Menu
             </p>
 
-            {/* Dashboard */}
             <button
-              onClick={() => router.push('/dashboard')}
-              className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+              onClick={goToDashboard}
+              className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>▦</span>
               Dashboard
             </button>
 
-            {/* Invoices */}
             <button
-              onClick={() => router.push('/dashboard')}
-              className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+              onClick={goToDashboard}
+              className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>▤</span>
               Invoices
             </button>
 
-            {/* Customers */}
             <button
-              onClick={() => router.push('/dashboard')}
-              className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+              onClick={goToDashboard}
+              className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>♙</span>
               Customers
             </button>
 
-            {/* Reminders */}
             <button
-              onClick={() => router.push('/dashboard')}
-              className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+              onClick={goToDashboard}
+              className="mb-2 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>◷</span>
               Reminders
             </button>
 
             {/* AI Assistant */}
+
             <button
-              className="mb-2 flex w-full items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white"
+              className="mb-2 flex w-full items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-left text-sm font-medium text-white"
             >
               <span>✦</span>
               AI Assistant
@@ -233,10 +314,9 @@ export default function AIAssistantPage() {
               System
             </p>
 
-            {/* Settings */}
             <button
-              onClick={() => router.push('/dashboard')}
-              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-slate-600 transition hover:bg-slate-100"
+              onClick={goToDashboard}
+              className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 transition hover:bg-slate-100"
             >
               <span>⚙</span>
               Settings
@@ -244,10 +324,9 @@ export default function AIAssistantPage() {
 
           </nav>
 
-          {/* =========================
-              User + Logout
-          ========================= */}
-          <div className="border-t border-slate-200 p-4">
+          {/* User */}
+
+          <div className="shrink-0 border-t border-slate-200 p-4">
 
             <div className="rounded-xl bg-slate-50 p-3">
 
@@ -282,35 +361,58 @@ export default function AIAssistantPage() {
 
         </aside>
 
-        {/* =========================
-            Main Content
-        ========================= */}
-        <main className="flex min-w-0 flex-1 flex-col">
+        {/* =====================================================
+            MAIN CONTENT
+        ====================================================== */}
 
-          {/* Header */}
-          <header className="flex h-20 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-6 lg:px-10">
+        <main className="flex min-h-[100dvh] min-w-0 flex-1 flex-col">
 
-            <div>
-              <p className="text-sm text-slate-500">
-                InvoiceAI
-              </p>
+          {/* =================================================
+              HEADER
+          ================================================== */}
 
-              <h2 className="text-xl font-bold text-slate-900">
-                AI Assistant
-              </h2>
+          <header className="relative z-30 flex min-h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3 py-3 sm:px-6 lg:h-20 lg:px-10 lg:py-0">
+
+            {/* Left */}
+
+            <div className="flex min-w-0 items-center gap-3">
+
+              {/* Mobile menu */}
+
+              <button
+                onClick={() =>
+                  setMobileMenuOpen((prev) => !prev)
+                }
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-lg text-slate-700 lg:hidden"
+                aria-label="Open menu"
+                aria-expanded={mobileMenuOpen}
+              >
+                ☰
+              </button>
+
+              <div className="min-w-0">
+                <p className="hidden text-sm text-slate-500 sm:block">
+                  InvoiceAI
+                </p>
+
+                <h2 className="truncate text-lg font-bold text-slate-900 sm:text-xl">
+                  AI Assistant
+                </h2>
+              </div>
+
             </div>
 
-            <div className="flex items-center gap-3">
+            {/* Desktop buttons */}
 
-              {/* Back */}
+            <div className="hidden items-center gap-3 sm:flex">
+
               <button
-                onClick={() => router.push('/dashboard')}
+                onClick={goToDashboard}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
               >
                 ← Dashboard
               </button>
 
-              {/* Logout */}
               <button
                 onClick={handleLogout}
                 className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
@@ -320,47 +422,137 @@ export default function AIAssistantPage() {
 
             </div>
 
+            {/* Mobile dashboard */}
+
+            <button
+              onClick={goToDashboard}
+              className="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 sm:hidden"
+            >
+              Dashboard
+            </button>
+
           </header>
 
-          {/* =========================
-              Chat Area
-          ========================= */}
-          <div className="flex flex-1 flex-col p-4 sm:p-6 lg:p-10">
+          {/* =================================================
+              MOBILE MENU
+          ================================================== */}
 
-            <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {mobileMenuOpen && (
+            <div className="relative z-20 border-b border-slate-200 bg-white p-3 shadow-sm lg:hidden">
 
-              {/* Chat Header */}
-              <div className="border-b border-slate-200 bg-white px-6 py-5">
+              <div className="space-y-1">
 
-                <div className="flex items-center gap-4">
+                <button
+                  onClick={goToDashboard}
+                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  <span>▦</span>
+                  Dashboard
+                </button>
 
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-slate-900 text-xl text-white">
+                <button
+                  onClick={goToDashboard}
+                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  <span>▤</span>
+                  Invoices
+                </button>
+
+                <button
+                  onClick={goToDashboard}
+                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  <span>♙</span>
+                  Customers
+                </button>
+
+                <button
+                  onClick={goToDashboard}
+                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  <span>◷</span>
+                  Reminders
+                </button>
+
+                <button
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="flex w-full items-center gap-3 rounded-xl bg-slate-900 px-4 py-3 text-left text-sm font-medium text-white"
+                >
+                  <span>✦</span>
+                  AI Assistant
+                </button>
+
+                <button
+                  onClick={goToDashboard}
+                  className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  <span>⚙</span>
+                  Settings
+                </button>
+
+                <div className="my-3 border-t border-slate-200" />
+
+                <button
+                  onClick={handleLogout}
+                  className="flex w-full items-center justify-center rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-600"
+                >
+                  Logout
+                </button>
+
+              </div>
+
+            </div>
+          )}
+
+          {/* =================================================
+              CHAT AREA
+          ================================================== */}
+
+          <div className="flex min-h-0 flex-1 flex-col p-2 sm:p-4 md:p-6 lg:p-10">
+
+            <div className="mx-auto flex min-h-0 w-full max-w-5xl flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:rounded-2xl">
+
+              {/* =================================================
+                  CHAT HEADER
+              ================================================== */}
+
+              <div className="shrink-0 border-b border-slate-200 bg-white px-4 py-4 sm:px-6 sm:py-5">
+
+                <div className="flex items-center gap-3 sm:gap-4">
+
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-lg text-white sm:h-12 sm:w-12 sm:rounded-xl sm:text-xl">
                     ✦
                   </div>
 
-                  <div>
-                    <h1 className="text-lg font-bold text-slate-900">
+                  <div className="min-w-0">
+
+                    <h1 className="truncate text-base font-bold text-slate-900 sm:text-lg">
                       InvoiceAI Assistant
                     </h1>
 
                     <div className="mt-1 flex items-center gap-2">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
+
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-500" />
 
                       <p className="text-xs text-slate-500">
                         AI assistant is online
                       </p>
+
                     </div>
+
                   </div>
 
                 </div>
 
               </div>
 
-              {/* Messages */}
-              <div className="flex-1 space-y-6 overflow-y-auto bg-slate-50 p-6">
+              {/* =================================================
+                  MESSAGES
+              ================================================== */}
+
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-slate-50 p-3 sm:space-y-6 sm:p-6">
 
                 {messages.map((message, index) => (
-
                   <div
                     key={index}
                     className={`flex ${
@@ -371,7 +563,7 @@ export default function AIAssistantPage() {
                   >
 
                     <div
-                      className={`flex max-w-[85%] items-start gap-3 ${
+                      className={`flex w-full max-w-[95%] items-start gap-2 sm:max-w-[85%] sm:gap-3 ${
                         message.role === 'user'
                           ? 'flex-row-reverse'
                           : 'flex-row'
@@ -379,8 +571,9 @@ export default function AIAssistantPage() {
                     >
 
                       {/* Avatar */}
+
                       <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[10px] font-bold sm:h-9 sm:w-9 sm:text-xs ${
                           message.role === 'user'
                             ? 'bg-slate-900 text-white'
                             : 'bg-indigo-100 text-indigo-700'
@@ -390,14 +583,15 @@ export default function AIAssistantPage() {
                       </div>
 
                       {/* Message */}
+
                       <div
-                        className={`rounded-2xl px-4 py-3 ${
+                        className={`min-w-0 max-w-[calc(100%-40px)] rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 ${
                           message.role === 'user'
                             ? 'bg-slate-900 text-white'
                             : 'border border-slate-200 bg-white text-slate-800'
                         }`}
                       >
-                        <p className="whitespace-pre-wrap text-sm leading-6">
+                        <p className="whitespace-pre-wrap break-words text-sm leading-6">
                           {message.content}
                         </p>
                       </div>
@@ -405,20 +599,20 @@ export default function AIAssistantPage() {
                     </div>
 
                   </div>
-
                 ))}
 
                 {/* Loading */}
+
                 {loading && (
                   <div className="flex justify-start">
 
-                    <div className="flex items-start gap-3">
+                    <div className="flex items-start gap-2 sm:gap-3">
 
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700">
+                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[10px] font-bold text-indigo-700 sm:h-9 sm:w-9 sm:text-xs">
                         AI
                       </div>
 
-                      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4">
+                      <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:px-5 sm:py-4">
 
                         <div className="flex items-center gap-1.5">
 
@@ -426,12 +620,16 @@ export default function AIAssistantPage() {
 
                           <span
                             className="h-2 w-2 animate-bounce rounded-full bg-slate-400"
-                            style={{ animationDelay: '150ms' }}
+                            style={{
+                              animationDelay: '150ms',
+                            }}
                           />
 
                           <span
                             className="h-2 w-2 animate-bounce rounded-full bg-slate-400"
-                            style={{ animationDelay: '300ms' }}
+                            style={{
+                              animationDelay: '300ms',
+                            }}
                           />
 
                         </div>
@@ -445,23 +643,37 @@ export default function AIAssistantPage() {
 
               </div>
 
-              {/* Error */}
-              {error && (
-                <div className="border-t border-red-100 bg-red-50 px-6 py-3">
+              {/* =================================================
+                  ERROR
+              ================================================== */}
 
-                  <p className="text-sm font-medium text-red-700">
-                    {error}
-                  </p>
+              {error && (
+                <div className="shrink-0 border-t border-red-100 bg-red-50 px-3 py-3 sm:px-6">
+
+                  <div className="flex items-start gap-2">
+
+                    <span className="mt-0.5 shrink-0 text-red-600">
+                      ⚠
+                    </span>
+
+                    <p className="min-w-0 text-xs font-medium leading-5 text-red-700 sm:text-sm">
+                      {error}
+                    </p>
+
+                  </div>
 
                 </div>
               )}
 
-              {/* Input */}
-              <div className="border-t border-slate-200 bg-white p-4 sm:p-5">
+              {/* =================================================
+                  INPUT
+              ================================================== */}
+
+              <div className="shrink-0 border-t border-slate-200 bg-white p-2.5 sm:p-5">
 
                 <form
                   onSubmit={handleSend}
-                  className="flex items-end gap-3"
+                  className="flex items-end gap-2 sm:gap-3"
                 >
 
                   <textarea
@@ -471,27 +683,36 @@ export default function AIAssistantPage() {
                     placeholder="Ask about your invoices..."
                     rows={1}
                     disabled={loading}
-                    className="min-h-[52px] flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-4 focus:ring-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    enterKeyHint="send"
+                    className="max-h-32 min-h-[48px] min-w-0 flex-1 resize-none rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:ring-4 focus:ring-slate-100 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[52px] sm:px-4 sm:py-3.5"
                   />
 
                   <button
                     type="submit"
                     disabled={loading || !input.trim()}
-                    className="flex h-[52px] items-center justify-center rounded-xl bg-slate-900 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 sm:h-[52px] sm:w-auto sm:px-5"
+                    aria-label="Send message"
                   >
+
                     {loading ? (
                       <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
                     ) : (
                       <>
-                        Send
-                        <span className="ml-2">↑</span>
+                        <span className="hidden sm:inline">
+                          Send
+                        </span>
+
+                        <span className="sm:ml-2">
+                          ↑
+                        </span>
                       </>
                     )}
+
                   </button>
 
                 </form>
 
-                <p className="mt-2 text-center text-xs text-slate-400">
+                <p className="mt-2 hidden text-center text-xs text-slate-400 sm:block">
                   Press Enter to send · Shift + Enter for a new line
                 </p>
 
@@ -506,4 +727,4 @@ export default function AIAssistantPage() {
       </div>
     </div>
   );
-} 
+}
